@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: photon
+spec:
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 14400
+  selector:
+    matchLabels:
+      app: photon
+  template:
+    metadata:
+      labels:
+        app: photon
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 9011
+        runAsGroup: 9011
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: photon
+          image: docker.io/rtuszik/photon-docker:2
+          imagePullPolicy: Always
+          # Only one process may prepare or serve the shared NFS index.
+          command: [/usr/bin/flock, --no-fork, --nonblock, /photon/data/.photon.lock, /bin/sh, /photon/entrypoint.sh]
+          args: [/photon/.venv/bin/python, -m, src.process_manager]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: REGION
+              value: europe
+            # A fixed dataset URL disables unattended replacement of the live index.
+            - name: FILE_URL
+              value: https://download1.graphhopper.com/public/europe/photon-db-europe-1.0-latest.tar.bz2
+            - name: MD5_URL
+              value: https://download1.graphhopper.com/public/europe/photon-db-europe-1.0-latest.tar.bz2.md5
+            - name: JAVA_PARAMS
+              value: "-Xms256m -Xmx768m"
+          ports:
+            - name: http
+              containerPort: 2322
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 2G
+          volumeMounts:
+            - name: data
+              mountPath: /photon/data
+      volumes:
+        - name: data
+          nfs:
+            server: 192.168.100.40
+            path: "/volume2/Photon"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: photon
+spec:
+  type: ClusterIP
+  selector:
+    app: photon
+  ports:
+    - name: http
+      port: 2322
+      targetPort: http

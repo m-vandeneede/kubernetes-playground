@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: photon
+  namespace: argocd
+spec:
+  project: photon
+  source:
+    repoURL: git@github.com:m-vandeneede/kubernetes-playground.git
+    targetRevision: master
+    path: kubernetes/talos/deploy/photon
+  destination:
+    name: KubeLAB
+    namespace: photon
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: photon
+      namespace: photon
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true
+      - RespectIgnoreDifferences=true

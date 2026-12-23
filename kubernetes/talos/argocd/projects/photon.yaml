@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: photon
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git@github.com:m-vandeneede/kubernetes-playground.git
+  destinations:
+    - name: KubeLAB
+      namespace: photon
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
