@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dawarich
+  namespace: argocd
+spec:
+  project: dawarich
+  source:
+    repoURL: git@github.com:m-vandeneede/kubernetes-playground.git
+    targetRevision: master
+    path: kubernetes/talos/deploy/dawarich
+  destination:
+    name: KubeLAB
+    namespace: dawarich
+  # Preserve manual scaling, including scale-to-zero during maintenance.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: dawarich
+      namespace: dawarich
+      jsonPointers:
+        - /spec/replicas
+    - group: apps
+      kind: Deployment
+      name: dawarich-redis
+      namespace: dawarich
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true
+      - RespectIgnoreDifferences=true

@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dawarich
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git@github.com:m-vandeneede/kubernetes-playground.git
+  destinations:
+    - name: KubeLAB
+      namespace: dawarich
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: networking.k8s.io
+      kind: Ingress

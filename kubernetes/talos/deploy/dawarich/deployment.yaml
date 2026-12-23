@@ -1,0 +1,127 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dawarich
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dawarich
+  template:
+    metadata:
+      labels:
+        app: dawarich
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dawarich
+          image: docker.io/freikin/dawarich:latest
+          imagePullPolicy: Always
+          command: ["/usr/local/bin/web-entrypoint.sh"]
+          args: ["bin/rails", "server", "-p", "3000", "-b", "::"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              # The upstream entrypoint prepares storage, then switches to PUID/PGID.
+              add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: RAILS_ENV
+              value: production
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: SELF_HOSTED
+              value: "true"
+            - name: APPLICATION_HOSTS
+              value: dawarich.vandeneede.org
+            - name: APPLICATION_PROTOCOL
+              value: https
+            - name: TIME_ZONE
+              value: Europe/Brussels
+            - name: SIDEKIQ_EMBEDDED
+              value: "true"
+            - name: WEB_CONCURRENCY
+              value: "0"
+            - name: BACKGROUND_PROCESSING_CONCURRENCY
+              value: "2"
+            - name: DATABASE_HOST
+              value: postgres.databases.svc.cluster.local
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_NAME
+              value: dawarich
+            - name: DATABASE_USERNAME
+              value: dawarich
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-config
+                  key: DATABASE_PASSWORD
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-config
+                  key: SECRET_KEY_BASE
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-config
+                  key: REDIS_PASSWORD
+            - name: REDIS_URL
+              value: redis://:$(REDIS_PASSWORD)@dawarich-redis:6379/0
+          startupProbe:
+            httpGet:
+              port: http
+              path: /api/v1/ready
+              httpHeaders:
+                - name: Host
+                  value: dawarich.vandeneede.org
+                - name: X-Forwarded-Proto
+                  value: https
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              port: http
+              path: /api/v1/ready
+              httpHeaders:
+                - name: Host
+                  value: dawarich.vandeneede.org
+                - name: X-Forwarded-Proto
+                  value: https
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: storage
+              mountPath: /var/app/storage
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: dawarich-storage
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dawarich
+spec:
+  selector:
+    app: dawarich
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

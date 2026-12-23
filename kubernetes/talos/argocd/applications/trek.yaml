@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trek
+  namespace: argocd
+spec:
+  project: trek
+  source:
+    repoURL: git@github.com:m-vandeneede/kubernetes-playground.git
+    targetRevision: master
+    path: kubernetes/talos/deploy/trek
+  destination:
+    name: KubeLAB
+    namespace: trek
+  # Preserve manual scaling, including scale-to-zero during maintenance.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: trek
+      namespace: trek
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true
+      - RespectIgnoreDifferences=true
